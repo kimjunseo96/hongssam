@@ -1,5 +1,27 @@
-/* 홍쌤 수학 공식 홈페이지 메인 (디자인 시안 기준 1차 공개판) */
-export default function Home() {
+/* 홍쌤 수학 공식 홈페이지 메인 */
+import { createClient } from "@supabase/supabase-js";
+
+// 공지는 1분마다 새로 불러온다
+export const revalidate = 60;
+
+type Notice = { id: string; title: string; body: string; published_at: string };
+
+/** 원장이 '홈페이지에도 공개'로 올린 공지만 가져온다 (로그인 없이 볼 수 있는 공지) */
+async function getPublicNotices(): Promise<Notice[]> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return [];
+  try {
+    const sb = createClient(url, key, { auth: { persistSession: false } });
+    const { data } = await sb.from("announcements").select("id, title, body, published_at")
+      .eq("is_public", true).order("published_at", { ascending: false }).limit(5);
+    return (data as Notice[]) ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export default async function Home() {
+  const notices = await getPublicNotices();
   return (
 <div style={{background: '#F8F6EF', color: '#2F4F3E', fontFamily: "'Noto Sans KR', sans-serif", fontSize: '16px', lineHeight: '1.7', minHeight: '100vh'}}>
 
@@ -10,6 +32,7 @@ export default function Home() {
 <a href="#about" style={{textDecoration: 'none', padding: '10px 0'}}>학원 소개</a>
 <a href="#courses" style={{textDecoration: 'none', padding: '10px 0'}}>교육과정</a>
 <a href="#care" style={{textDecoration: 'none', padding: '10px 0'}}>학습관리</a>
+<a href="#news" style={{textDecoration: 'none', padding: '10px 0'}}>공지사항</a>
 <a href="#fees" style={{textDecoration: 'none', padding: '10px 0'}}>교습비</a>
 <a href="#visit" style={{textDecoration: 'none', padding: '10px 0'}}>오시는 길</a>
 </nav>
@@ -201,6 +224,22 @@ export default function Home() {
 </table>
 <p style={{margin: '16px 0 0', fontSize: '14px', color: '#55665C'}}>여러 달 치를 한 번에 내신 경우: 그만두는 달은 위 기준으로, 아직 시작하지 않은 달은 전액 돌려드립니다. 학원 사정으로 수업을 할 수 없게 되면 남은 기간을 날짜로 나누어 돌려드립니다.</p>
 </div>
+</section>
+
+<section id="news" style={{maxWidth: '1160px', margin: '0 auto', padding: '48px 24px 40px'}}>
+<p style={{margin: '0 0 12px', fontSize: '14px', fontWeight: 500, color: '#8A5E36'}}>공지사항</p>
+<h2 style={{margin: '0 0 20px', fontFamily: "'Noto Serif KR', serif", fontSize: 'clamp(24px, 4.5vw, 32px)', fontWeight: 700}}>홍쌤 수학 소식</h2>
+<ul style={{margin: 0, padding: 0, listStyle: 'none', borderTop: '1px solid #2F4F3E'}}>
+{notices.map((n) => (
+<li key={n.id} style={{borderBottom: '1px solid #E2DED1'}}>
+<details style={{padding: '16px 0'}}>
+<summary style={{display: 'flex', justifyContent: 'space-between', gap: '16px', cursor: 'pointer', listStyle: 'none'}}><span style={{fontWeight: 500}}>{n.title}</span><span style={{color: '#55665C', fontSize: '15px', flex: 'none'}}>{n.published_at.slice(0, 10).replaceAll('-', '.')}</span></summary>
+<p style={{margin: '12px 0 0', color: '#3E5246', fontSize: '15px', whiteSpace: 'pre-wrap'}}>{n.body}</p>
+</details>
+</li>
+))}
+{notices.length === 0 && <li style={{padding: '20px 0', color: '#55665C', borderBottom: '1px solid #E2DED1'}}>새 소식이 올라오면 이곳에 안내해 드립니다.</li>}
+</ul>
 </section>
 
 <section id="consult" style={{maxWidth: '1160px', margin: '0 auto', padding: '48px 24px 88px', display: 'flex', flexWrap: 'wrap', gap: '32px'}}>
