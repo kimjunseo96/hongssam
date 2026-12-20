@@ -14,6 +14,7 @@ export default function Home() {
 <a href="#visit" style={{textDecoration: 'none', padding: '10px 0'}}>오시는 길</a>
 </nav>
 <div style={{display: 'flex', gap: '12px', alignItems: 'center'}}>
+<a href="/login" style={{textDecoration: 'none', fontSize: '15px', padding: '10px 4px', color: '#55665C'}}>로그인</a>
 <a href="#consult" style={{textDecoration: 'none', background: '#2F4F3E', color: '#F8F6EF', fontSize: '15px', fontWeight: '500', padding: '11px 20px', borderRadius: '8px'}}>상담 신청</a>
 </div>
 </div>
@@ -243,6 +244,7 @@ export default function Home() {
 <nav aria-label="하단 메뉴" style={{display: 'flex', flexWrap: 'wrap', gap: '8px 20px', alignItems: 'flex-start'}}>
 <a href="#fees" style={{color: '#F8F6EF', padding: '4px 0'}}>교습비 안내</a>
 <a href="tel:010-6411-0291" style={{color: '#F8F6EF', padding: '4px 0'}}>전화 상담</a>
+<a href="/login" style={{color: '#F8F6EF', padding: '4px 0'}}>학부모·학생 로그인</a>
 </nav>
 </div>
 </footer>
