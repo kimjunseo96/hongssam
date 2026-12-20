@@ -1,0 +1,8 @@
+html { scroll-behavior: smooth; }
+body { margin: 0; background: #F8F6EF; -webkit-text-size-adjust: 100%; }
+a { color: #2F4F3E; }
+a:hover { color: #1F3529; }
+section[id], div[id] { scroll-margin-top: 16px; }
+@media (max-width: 640px) {
+  header nav { gap: 0 16px !important; font-size: 14px !important; }
+}
