@@ -10,7 +10,7 @@ alter table public.invites add constraint invites_role_check
   check (role in ('teacher', 'guardian', 'student'));
 
 create or replace function public.create_student_invite(p_student_id uuid) returns text
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, extensions as $$
 declare raw text := encode(gen_random_bytes(24), 'hex');
 begin
   if not public.is_director() then raise exception '원장만 초대할 수 있습니다'; end if;
@@ -27,7 +27,7 @@ grant execute on function public.create_student_invite(uuid) to authenticated;
 -- accept_invite: 학생 초대도 처리하도록 다시 정의(보호자 처리는 그대로)
 create or replace function public.accept_invite(raw_token text, p_display_name text, p_phone text,
                                                 p_privacy_version text, p_under14_consent boolean)
-returns void language plpgsql security definer set search_path = public as $$
+returns void language plpgsql security definer set search_path = public, extensions as $$
 declare inv public.invites; s public.students; uid uuid := auth.uid();
 begin
   if uid is null then raise exception '로그인이 필요합니다'; end if;
@@ -75,7 +75,7 @@ grant execute on function public.accept_invite(text, text, text, text, boolean) 
 -- 2) 원장 계정 지정: Supabase SQL 편집기(관리자 권한)에서만 실행된다.
 --    로그인 사용자·익명 사용자는 실행할 수 없다.
 create or replace function public.setup_director(p_email text, p_name text) returns text
-language plpgsql security definer set search_path = public, auth as $$
+language plpgsql security definer set search_path = public, auth, extensions as $$
 declare uid uuid;
 begin
   select id into uid from auth.users where lower(email) = lower(p_email);

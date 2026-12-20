@@ -315,23 +315,23 @@ create table public.audit_logs (
 --    security definer: 함수 안에서는 RLS를 건너뛰고 판단만 한다.
 -- =====================================================================
 create or replace function public.my_role() returns public.user_role
-language sql stable security definer set search_path = public as $$
+language sql stable security definer set search_path = public, extensions as $$
   select role from public.profiles where id = auth.uid() and is_active
 $$;
 
 create or replace function public.is_director() returns boolean
-language sql stable security definer set search_path = public as $$
+language sql stable security definer set search_path = public, extensions as $$
   select coalesce(public.my_role() = 'director', false)
 $$;
 
 create or replace function public.is_staff() returns boolean
-language sql stable security definer set search_path = public as $$
+language sql stable security definer set search_path = public, extensions as $$
   select coalesce(public.my_role() in ('director', 'teacher'), false)
 $$;
 
 -- 직원이 이 학생을 볼 수 있나: 원장은 전부, 강사는 담당 반 학생만
 create or replace function public.staff_can_see_student(sid uuid) returns boolean
-language sql stable security definer set search_path = public as $$
+language sql stable security definer set search_path = public, extensions as $$
   select public.is_director()
       or (public.my_role() = 'teacher' and exists (
             select 1 from public.class_members cm
@@ -340,7 +340,7 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 create or replace function public.is_guardian_of(sid uuid) returns boolean
-language sql stable security definer set search_path = public as $$
+language sql stable security definer set search_path = public, extensions as $$
   select coalesce(public.my_role() = 'guardian', false) and exists (
     select 1 from public.guardian_links g
     join public.students s on s.id = g.student_id
@@ -349,19 +349,19 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 create or replace function public.is_self_student(sid uuid) returns boolean
-language sql stable security definer set search_path = public as $$
+language sql stable security definer set search_path = public, extensions as $$
   select coalesce(public.my_role() = 'student', false) and exists (
     select 1 from public.students s where s.id = sid and s.user_id = auth.uid() and s.status <> 'left')
 $$;
 
 -- 학생·학부모·직원 누구든 이 학생의 '공개용' 정보를 볼 수 있나
 create or replace function public.can_view_student(sid uuid) returns boolean
-language sql stable security definer set search_path = public as $$
+language sql stable security definer set search_path = public, extensions as $$
   select public.staff_can_see_student(sid) or public.is_guardian_of(sid) or public.is_self_student(sid)
 $$;
 
 create or replace function public.staff_can_manage_class(cid uuid) returns boolean
-language sql stable security definer set search_path = public as $$
+language sql stable security definer set search_path = public, extensions as $$
   select public.is_director()
       or (public.my_role() = 'teacher' and exists (
             select 1 from public.classes c where c.id = cid and c.teacher_id = auth.uid()))
@@ -369,7 +369,7 @@ $$;
 
 -- 내가(학생/학부모) 이 반에 속한 학생과 연결되어 있나
 create or replace function public.linked_to_class(cid uuid) returns boolean
-language sql stable security definer set search_path = public as $$
+language sql stable security definer set search_path = public, extensions as $$
   select exists (
     select 1 from public.class_members cm
     where cm.class_id = cid and cm.left_on is null
@@ -378,7 +378,7 @@ $$;
 
 -- 반 평균: 응시자 5명 이상일 때만 숫자를 돌려준다
 create or replace function public.class_average(aid uuid) returns numeric
-language plpgsql stable security definer set search_path = public as $$
+language plpgsql stable security definer set search_path = public, extensions as $$
 declare n int; avg_score numeric;
 begin
   -- 이 시험을 본 학생 중 내가 볼 수 있는 학생이 있어야 한다
@@ -583,7 +583,7 @@ create policy audit_director_select on public.audit_logs for select to authentic
 -- 월간 보고서 승인·발송: 원장만. 승인 순간의 내용을 스냅샷으로 고정한다.
 -- (문자 발송은 앱이 이 함수 성공 뒤에 처리)
 create or replace function public.approve_and_send_report(rid uuid) returns public.monthly_reports
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, extensions as $$
 declare r public.monthly_reports;
 begin
   if not public.is_director() then
@@ -607,7 +607,7 @@ end $$;
 
 -- 발송된 보고서의 정정본 만들기: 기존 발송본은 그대로 남기고 새 초안(version+1)을 만든다
 create or replace function public.create_report_revision(rid uuid) returns public.monthly_reports
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, extensions as $$
 declare src public.monthly_reports; r public.monthly_reports;
 begin
   if not public.is_director() then
@@ -628,7 +628,7 @@ end $$;
 -- 초대 수락: 로그인한(카카오 등) 사용자가 초대 토큰으로 보호자 역할과 자녀 연결을 받는다
 create or replace function public.accept_invite(raw_token text, p_display_name text, p_phone text,
                                                 p_privacy_version text, p_under14_consent boolean)
-returns void language plpgsql security definer set search_path = public as $$
+returns void language plpgsql security definer set search_path = public, extensions as $$
 declare inv public.invites; s public.students; uid uuid := auth.uid();
 begin
   if uid is null then raise exception '로그인이 필요합니다'; end if;
@@ -671,7 +671,7 @@ end $$;
 
 -- 원장이 초대 링크 만들기: 원문 토큰은 한 번만 돌려주고 DB에는 해시만 저장
 create or replace function public.create_guardian_invite(p_student_id uuid, p_relation text) returns text
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, extensions as $$
 declare raw text := encode(gen_random_bytes(24), 'hex');
 begin
   if not public.is_director() then raise exception '원장만 초대할 수 있습니다'; end if;
@@ -682,7 +682,7 @@ end $$;
 
 -- 학생 등록 시 수강생 대장 칸을 자동으로 만든다(생년월일·주소는 원장이 대장 화면에서 입력)
 create or replace function public.create_registry_row() returns trigger
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, extensions as $$
 begin
   insert into public.student_registry (student_id, name, school, grade_label, enrolled_on)
   values (new.id, new.name, new.school, new.grade_label, new.enrolled_on);
@@ -694,7 +694,7 @@ create trigger students_registry after insert on public.students
 -- 퇴원 처리: 상태를 '퇴원'으로 바꾸고 5일 뒤 파기를 예약한다.
 -- 대장에는 퇴원일과 보존기한(3년)을 적는다. 5일 안에는 재등록하면 그대로 되돌릴 수 있다.
 create or replace function public.mark_student_left(p_student_id uuid, p_reason text default null) returns void
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, extensions as $$
 begin
   if not public.is_director() then raise exception '원장만 퇴원 처리할 수 있습니다'; end if;
   update public.students
@@ -711,7 +711,7 @@ end $$;
 
 -- 재등록(파기 전, 퇴원 5일 이내만): 파기 예약을 취소하고 재원 상태로 되돌린다
 create or replace function public.reenroll_student(p_student_id uuid) returns void
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, extensions as $$
 begin
   if not public.is_director() then raise exception '원장만 재등록할 수 있습니다'; end if;
   update public.students set status = 'active', left_on = null, purge_after = null
@@ -728,7 +728,7 @@ end $$;
 --  · 남기는 것: 수강생 대장(3년), 동의 기록(대장과 함께), 개인정보가 없는 처리 기록
 -- 실제 로그인 계정(auth) 삭제는 서버가 비밀키로 처리한다(아래 purge_accounts_due 목록 사용).
 create or replace function public.purge_left_students(p_as_of date default current_date) returns int
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, extensions as $$
 declare st record; n int := 0;
 begin
   for st in select * from public.students
@@ -756,7 +756,7 @@ end $$;
 
 -- 보존기한(퇴원 후 3년)이 지난 수강생 대장 파기
 create or replace function public.purge_expired_registry(p_as_of date default current_date) returns int
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, extensions as $$
 declare n int;
 begin
   delete from public.student_registry where retain_until is not null and retain_until < p_as_of;
@@ -775,7 +775,7 @@ revoke all on public.purge_accounts_due from anon, authenticated;
 
 -- 성적 변경 기록(누가 언제 무엇을 바꿨는지)
 create or replace function public.log_score_change() returns trigger
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, extensions as $$
 begin
   insert into public.audit_logs (actor_id, action, table_name, row_id, detail)
   values (auth.uid(), lower(tg_op), 'scores', coalesce(new.assessment_id, old.assessment_id)::text,
@@ -809,7 +809,7 @@ grant execute on function public.reenroll_student(uuid) to authenticated;
 
 -- 원장이 계정의 역할·활성 상태를 바꾸기(일반 사용자는 역할 칸을 직접 고칠 수 없음)
 create or replace function public.director_update_profile(p_user uuid, p_role public.user_role, p_active boolean)
-returns void language plpgsql security definer set search_path = public as $$
+returns void language plpgsql security definer set search_path = public, extensions as $$
 begin
   if not public.is_director() then raise exception '원장만 계정을 관리할 수 있습니다'; end if;
   if p_user = auth.uid() and (p_role <> 'director' or not p_active) then
